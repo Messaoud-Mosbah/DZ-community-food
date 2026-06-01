@@ -1,0 +1,1814 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ER Diagram — Database Schema Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080b12;
+  --bg2: #0d1117;
+  --bg3: #111520;
+  --bg4: #161b26;
+  --border: #1e2433;
+  --border2: #2a3040;
+  --border3: #384050;
+  --text: #e8edf5;
+  --text2: #8b95a8;
+  --text3: #4a5468;
+  --text4: #2e3545;
+  --accent: #4a8fd4;
+  --accent2: #d48a4a;
+  --accent3: #4ab87a;
+  --accent4: #9b6dd4;
+  --accent5: #3abebd;
+  --accent6: #d45454;
+  --glow: rgba(74,143,212,0.15);
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-ui: 'Space Grotesk', sans-serif;
+  --sidebar-w: 280px;
+  --toolbar-h: 52px;
+  --radius: 10px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.4);
+}
+.light {
+  --bg: #f0f2f7;
+  --bg2: #ffffff;
+  --bg3: #f7f9fc;
+  --bg4: #eef1f6;
+  --border: #dde2ec;
+  --border2: #c8cfd9;
+  --border3: #b0b8c8;
+  --text: #0f1520;
+  --text2: #3d4a5c;
+  --text3: #7888a0;
+  --text4: #a8b4c0;
+  --glow: rgba(74,143,212,0.08);
+}
+
+/* ═══ HOVER TOOLTIP — SVG OVERLAY (zoom-independent) ═══ */
+#svg-tooltip {
+  position: fixed;
+  z-index: 3000;
+  pointer-events: none;
+  display: none;
+  filter: drop-shadow(0 8px 28px rgba(0,0,0,0.55));
+  animation: tooltipIn 0.18s cubic-bezier(.22,.68,0,1.2);
+}
+#svg-tooltip.visible { display: block; }
+@keyframes tooltipIn {
+  from { opacity:0; transform: translateY(6px) scale(0.94); }
+  to   { opacity:1; transform: none; }
+}
+
+/* Smooth transition for table opacity on hover */
+.tbl-card { transition: opacity 0.2s ease, filter 0.2s ease; }
+
+/* ═══ LIGHT MODE EXTRA FIXES ═══ */
+.light #canvas-wrap::before {
+  opacity: 0.25;
+}
+.light .tb-zoom-group .tb-btn,
+.light .tb-search,
+.light .tb-btn {
+  background: var(--bg3);
+}
+.light #minimap,
+.light #info-panel,
+.light #hover-tooltip {
+  border-color: var(--border2);
+}
+.light #sidebar {
+  background: var(--bg2);
+  border-right-color: var(--border2);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font-mono);
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+  transition: background 0.35s, color 0.35s;
+}
+
+/* ═══ TOOLBAR ═══ */
+#toolbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+  height: var(--toolbar-h);
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 16px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.tb-brand {
+  display: flex; align-items: center; gap: 10px;
+  margin-right: 12px;
+  padding-right: 12px;
+  border-right: 1px solid var(--border2);
+}
+.tb-brand-icon {
+  width: 28px; height: 28px; border-radius: 7px;
+  background: linear-gradient(135deg, var(--accent), var(--accent4));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; flex-shrink: 0;
+}
+.tb-brand-text {
+  font-family: var(--font-ui);
+  font-size: 13px; font-weight: 600;
+  color: var(--text);
+  line-height: 1;
+}
+.tb-brand-sub {
+  font-family: var(--font-mono);
+  font-size: 9px; color: var(--text3); margin-top: 2px;
+  letter-spacing: 0.5px;
+}
+
+.tb-divider { width: 1px; height: 24px; background: var(--border2); margin: 0 4px; flex-shrink: 0; }
+
+.tb-group { display: flex; align-items: center; gap: 4px; }
+
+.tb-btn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 10px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 11px; font-weight: 500;
+  color: var(--text2);
+  cursor: pointer;
+  transition: all 0.18s;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  line-height: 1;
+  user-select: none;
+}
+.tb-btn:hover { background: var(--border2); color: var(--text); border-color: var(--border2); }
+.tb-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tb-btn.active:hover { opacity: 0.9; }
+.tb-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+.tb-zoom-group {
+  display: flex; align-items: center; gap: 0;
+  border: 1px solid var(--border); border-radius: 7px; overflow: hidden;
+}
+.tb-zoom-group .tb-btn {
+  border: none; border-radius: 0; padding: 5px 10px;
+  background: var(--bg3);
+}
+.tb-zoom-group .tb-btn:not(:last-child) { border-right: 1px solid var(--border); }
+.tb-zoom-badge {
+  min-width: 42px; text-align: center;
+  font-size: 10px; color: var(--text2);
+  padding: 5px 6px;
+  background: var(--bg3); border-right: 1px solid var(--border);
+  font-family: var(--font-mono);
+  line-height: 1;
+}
+
+.tb-search {
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 10px;
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 7px;
+  transition: border 0.2s, box-shadow 0.2s;
+}
+.tb-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(74,143,212,0.12); }
+.tb-search svg { width: 12px; height: 12px; color: var(--text3); flex-shrink: 0; }
+.tb-search input {
+  background: none; border: none; outline: none;
+  font-size: 11px; color: var(--text); width: 160px;
+  font-family: var(--font-mono);
+}
+.tb-search input::placeholder { color: var(--text3); }
+
+.tb-stats {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 10px;
+}
+.stat-chip {
+  font-size: 10px; color: var(--text3);
+  font-family: var(--font-mono);
+  display: flex; align-items: center; gap: 4px;
+}
+.stat-chip strong { color: var(--text2); font-weight: 600; }
+
+/* ═══ LAYOUT ═══ */
+#main-container {
+  display: flex;
+  width: 100vw;
+  height: calc(100vh - var(--toolbar-h));
+  margin-top: var(--toolbar-h);
+  position: relative;
+}
+
+/* ═══ SIDEBAR ═══ */
+#sidebar {
+  width: var(--sidebar-w);
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  z-index: 500;
+  transition: background 0.3s, border 0.3s, transform 0.3s;
+  flex-shrink: 0;
+}
+#sidebar.collapsed { transform: translateX(calc(-1 * var(--sidebar-w))); margin-right: calc(-1 * var(--sidebar-w)); }
+
+.sb-header {
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.sb-header-top {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px;
+}
+.sb-title {
+  font-family: var(--font-ui);
+  font-size: 11px; font-weight: 600;
+  color: var(--text3); text-transform: uppercase; letter-spacing: 1px;
+}
+.sb-filter-tabs {
+  display: flex; gap: 2px;
+}
+.sb-tab {
+  padding: 3px 8px; border-radius: 5px; font-size: 10px;
+  cursor: pointer; color: var(--text3);
+  transition: all 0.18s; font-family: var(--font-mono);
+  border: 1px solid transparent;
+}
+.sb-tab.active { background: var(--bg3); color: var(--text); border-color: var(--border); }
+.sb-tab:hover:not(.active) { color: var(--text2); }
+
+.sb-list {
+  flex: 1; overflow-y: auto; list-style: none;
+  padding: 6px 8px;
+  scrollbar-width: thin; scrollbar-color: var(--border2) transparent;
+}
+.sb-list::-webkit-scrollbar { width: 4px; }
+.sb-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+.sb-group-hd {
+  padding: 8px 8px 4px;
+  font-size: 9px; font-weight: 700; color: var(--text4);
+  text-transform: uppercase; letter-spacing: 1.5px;
+  font-family: var(--font-ui);
+  margin-top: 4px;
+}
+
+.sb-item {
+  padding: 7px 10px; font-size: 11px;
+  border-radius: 7px; cursor: pointer;
+  display: flex; align-items: center; gap: 8px;
+  color: var(--text2);
+  transition: all 0.15s;
+  font-family: var(--font-mono);
+  position: relative;
+}
+.sb-item:hover { background: var(--bg3); color: var(--text); }
+.sb-item.focused { background: var(--bg4); color: var(--text); }
+.sb-item.focused::before {
+  content: '';
+  position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+  width: 2px; height: 16px; border-radius: 1px;
+  background: var(--accent);
+}
+.sb-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.sb-count {
+  margin-left: auto; font-size: 9px; color: var(--text4);
+  background: var(--bg4); border: 1px solid var(--border);
+  border-radius: 4px; padding: 1px 5px;
+}
+
+/* ═══ LEGEND ═══ */
+#legend {
+  background: var(--bg3);
+  border-top: 1px solid var(--border);
+  padding: 12px 14px;
+}
+#legend h4 {
+  font-family: var(--font-ui);
+  font-size: 9px; font-weight: 700; color: var(--text4);
+  text-transform: uppercase; letter-spacing: 1.5px;
+  margin-bottom: 8px;
+}
+.leg-section { margin-bottom: 8px; }
+.leg-label { font-size: 9px; color: var(--text4); margin-bottom: 4px; font-family: var(--font-ui); text-transform: uppercase; letter-spacing: 1px; }
+.leg-item {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 10px; color: var(--text2); margin-bottom: 4px;
+  font-family: var(--font-mono);
+}
+.leg-dot { width: 7px; height: 7px; border-radius: 2px; flex-shrink: 0; }
+.leg-line { width: 20px; height: 2px; border-radius: 1px; flex-shrink: 0; }
+.leg-sep { height: 1px; background: var(--border); margin: 8px 0; }
+
+/* ═══ CANVAS ═══ */
+#canvas-wrap {
+  flex: 1; position: relative; overflow: hidden;
+  cursor: grab;
+  background: var(--bg);
+}
+#canvas-wrap:active, #canvas-wrap.panning { cursor: grabbing; }
+#svg-root { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+
+/* Grid background */
+#canvas-wrap::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.4;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ═══ INFO PANEL ═══ */
+#info-panel {
+  position: fixed; top: calc(var(--toolbar-h) + 10px); left: 10px;
+  z-index: 1000; width: 260px;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 12px; overflow: hidden;
+  box-shadow: var(--shadow);
+  display: none;
+  animation: slideIn 0.2s ease;
+}
+@keyframes slideIn { from { opacity:0; transform: translateY(-8px) scale(0.97); } to { opacity:1; transform: none; } }
+#info-panel.visible { display: block; }
+
+.info-panel-hdr {
+  padding: 12px 14px;
+  display: flex; align-items: center; gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.info-panel-dot { width: 10px; height: 10px; border-radius: 50%; }
+.info-panel-name { font-size: 13px; font-weight: 600; font-family: var(--font-mono); flex: 1; }
+.close-btn {
+  background: none; border: none;
+  color: var(--text3); cursor: pointer; font-size: 18px; line-height: 1;
+  border-radius: 4px; width: 22px; height: 22px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s;
+}
+.close-btn:hover { background: var(--bg3); color: var(--text); }
+
+.info-tabs {
+  display: flex; border-bottom: 1px solid var(--border);
+}
+.info-tab {
+  flex: 1; padding: 7px; text-align: center;
+  font-size: 10px; color: var(--text3); cursor: pointer;
+  font-family: var(--font-mono); transition: all 0.15s;
+  border-bottom: 2px solid transparent;
+}
+.info-tab.active { color: var(--accent); border-color: var(--accent); }
+.info-tab:hover:not(.active) { color: var(--text2); }
+
+.info-body { padding: 10px 14px; max-height: calc(100vh - 200px); overflow-y: auto; }
+.info-body::-webkit-scrollbar { width: 3px; }
+.info-body::-webkit-scrollbar-thumb { background: var(--border2); }
+
+.info-row {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 10px; padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+.info-row:last-child { border-bottom: none; }
+.info-label { color: var(--text3); font-family: var(--font-mono); }
+.info-val { color: var(--text2); font-family: var(--font-mono); font-weight: 500; }
+.info-badge {
+  font-size: 9px; padding: 1px 6px; border-radius: 4px;
+  font-family: var(--font-mono); font-weight: 600;
+}
+.badge-pk { background: rgba(74,143,212,0.15); color: var(--accent); }
+.badge-fk { background: rgba(212,138,74,0.15); color: var(--accent2); }
+.badge-f  { background: rgba(74,184,122,0.1); color: var(--accent3); }
+
+.field-row {
+  display: grid; grid-template-columns: 14px 1fr auto;
+  gap: 6px; align-items: center;
+  font-size: 10px; padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.field-row:last-child { border-bottom: none; }
+.field-icon { font-size: 10px; }
+.field-name { color: var(--text); font-family: var(--font-mono); }
+.field-type { color: var(--text3); font-size: 9px; font-family: var(--font-mono); }
+
+/* ═══ MINIMAP ═══ */
+#minimap {
+  position: fixed;
+  bottom: 14px; left: calc(var(--sidebar-w) + 14px);
+  z-index: 1000; width: 190px; height: 130px;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden;
+  box-shadow: var(--shadow);
+  display: none;
+  transition: left 0.3s;
+}
+#sidebar.collapsed ~ * #minimap,
+.sidebar-collapsed #minimap { left: 14px; }
+#minimap-inner { position: relative; width: 100%; height: 100%; }
+#minimap-svg { width: 100%; height: 100%; display: block; }
+#minimap-label {
+  position: absolute; top: 6px; left: 8px;
+  font-size: 8px; color: var(--text3); font-family: var(--font-mono);
+  text-transform: uppercase; letter-spacing: 1px;
+}
+.minimap-vp {
+  fill: rgba(74,143,212,0.1);
+  stroke: var(--accent);
+  stroke-width: 1.2;
+  rx: 2;
+}
+
+/* ═══ TOAST ═══ */
+#toast {
+  position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%);
+  z-index: 3000;
+  background: var(--bg4); border: 1px solid var(--border2);
+  border-radius: 8px; padding: 8px 16px;
+  font-size: 11px; color: var(--text2);
+  font-family: var(--font-mono);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.25s, transform 0.25s;
+  transform: translateX(-50%) translateY(4px);
+  display: flex; align-items: center; gap: 6px;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ═══ CONTEXT MENU ═══ */
+#ctx-menu {
+  position: fixed; z-index: 2000;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden;
+  box-shadow: var(--shadow);
+  min-width: 180px; display: none;
+  animation: fadeIn 0.12s ease;
+}
+@keyframes fadeIn { from { opacity:0; transform: scale(0.96); } to { opacity:1; transform: none; } }
+.ctx-item {
+  padding: 8px 14px; font-size: 11px;
+  color: var(--text2); cursor: pointer;
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono);
+  transition: all 0.12s;
+}
+.ctx-item:hover { background: var(--bg3); color: var(--text); }
+.ctx-sep { height: 1px; background: var(--border); margin: 2px 0; }
+.ctx-item svg { width: 12px; height: 12px; }
+
+/* ═══ HOTKEYS PANEL ═══ */
+#hotkeys-panel {
+  position: fixed; inset: 0; z-index: 5000;
+  background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center;
+}
+#hotkeys-panel.visible { display: flex; }
+.hotkeys-card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 16px; padding: 24px 28px;
+  width: 400px; max-width: 90vw;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+}
+.hotkeys-title {
+  font-family: var(--font-ui); font-size: 16px; font-weight: 600;
+  margin-bottom: 18px; display: flex; align-items: center; gap: 8px;
+}
+.hotkey-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 0; border-bottom: 1px solid var(--border);
+  font-size: 12px; font-family: var(--font-mono);
+}
+.hotkey-row:last-child { border-bottom: none; }
+.hotkey-desc { color: var(--text2); }
+.hotkey-keys { display: flex; gap: 4px; }
+.hotkey-key {
+  background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: 5px; padding: 2px 7px;
+  font-size: 10px; color: var(--text);
+}
+
+/* ═══ EXPORT PANEL ═══ */
+#export-panel {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5000; width: 360px;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 14px; padding: 20px;
+  box-shadow: var(--shadow);
+  display: none;
+}
+#export-panel.visible { display: block; }
+.export-title { font-family: var(--font-ui); font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+.export-opt {
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+  margin-bottom: 8px; cursor: pointer; transition: all 0.15s;
+  display: flex; align-items: center; gap: 10px;
+}
+.export-opt:hover { background: var(--bg3); border-color: var(--accent); }
+.export-opt-icon { font-size: 18px; }
+.export-opt-label { font-size: 12px; font-weight: 600; color: var(--text); font-family: var(--font-mono); }
+.export-opt-desc { font-size: 10px; color: var(--text3); font-family: var(--font-mono); }
+
+/* Table cards SVG styling */
+.tbl-card { transition: opacity 0.25s, filter 0.2s; cursor: pointer; }
+.tbl-card.dim { opacity: 0.06 !important; }
+.tbl-card.highlighted { filter: drop-shadow(0 0 8px rgba(74,143,212,0.4)); }
+
+/* Scrollbar in sidebar */
+.sb-list { scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+</style>
+</head>
+<body>
+
+<!-- TOOLBAR -->
+<div id="toolbar">
+  <div class="tb-brand">
+    <div class="tb-brand-icon">⬡</div>
+    <div>
+      <div class="tb-brand-text">Schema Explorer</div>
+      <div class="tb-brand-sub">ER DIAGRAM v2.0</div>
+    </div>
+  </div>
+
+  <div class="tb-group">
+    <button class="tb-btn" onclick="toggleSidebar()" id="sidebar-btn" title="Toggle Sidebar [S]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      Sidebar
+    </button>
+  </div>
+
+  <div class="tb-divider"></div>
+
+  <div class="tb-search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text3)">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+    <input id="search" placeholder="Search tables / fields…" oninput="doSearch(this.value)" autocomplete="off">
+    <span id="search-clear" onclick="clearSearch()" style="cursor:pointer;color:var(--text3);font-size:14px;display:none;">×</span>
+  </div>
+
+  <div class="tb-divider"></div>
+
+  <div class="tb-group">
+    <div class="tb-zoom-group">
+      <button class="tb-btn" onclick="zoom(0.7)" title="Zoom Out [-]">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+      <div class="tb-zoom-badge" id="zoom-badge">100%</div>
+      <button class="tb-btn" onclick="zoom(1.3)" title="Zoom In [+]">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+    </div>
+    <button class="tb-btn" onclick="fitToScreen()" title="Fit [F]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      Fit
+    </button>
+    <button class="tb-btn" onclick="resetView()" title="Reset [R]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+  </div>
+
+  <div class="tb-divider"></div>
+
+  <div class="tb-group">
+    <button class="tb-btn active" id="rel-btn" onclick="toggleRel()" title="Toggle Relations [L]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      Relations
+    </button>
+    <button class="tb-btn" id="minimap-btn" onclick="toggleMinimap()" title="Toggle Minimap [M]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+      Minimap
+    </button>
+    <button class="tb-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle Theme [T]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      Light
+    </button>
+  </div>
+
+  <div class="tb-divider"></div>
+
+  <div class="tb-group">
+    <button class="tb-btn" onclick="showExport()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Export
+    </button>
+    <button class="tb-btn" onclick="showHotkeys()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
+      Keys
+    </button>
+  </div>
+
+  <div class="tb-stats">
+    <div class="stat-chip"><strong id="stat-tables">15</strong> tables</div>
+    <div class="stat-chip"><strong id="stat-fields">0</strong> fields</div>
+    <div class="stat-chip"><strong id="stat-rels">18</strong> relations</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="main-container">
+  <div id="sidebar">
+    <div class="sb-header">
+      <div class="sb-header-top">
+        <span class="sb-title">Tables</span>
+        <div class="sb-filter-tabs">
+          <span class="sb-tab active" onclick="filterGroup('all',this)">All</span>
+          <span class="sb-tab" onclick="filterGroup('Core',this)">Core</span>
+          <span class="sb-tab" onclick="filterGroup('Order',this)">Orders</span>
+        </div>
+      </div>
+    </div>
+    <ul class="sb-list" id="sidebar-list"></ul>
+    <div id="legend">
+      <h4>Legend</h4>
+      <div class="leg-section">
+        <div class="leg-label">Field Types</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#4A8FD4"></div>Primary Key</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#D48A4A"></div>Foreign Key</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#4AB87A"></div>Regular Field</div>
+      </div>
+      <div class="leg-sep"></div>
+      <div class="leg-section">
+        <div class="leg-label">Relations</div>
+        <div class="leg-item"><div class="leg-line" style="background:#4A8FD4"></div>One-to-Many</div>
+        <div class="leg-item"><div class="leg-line" style="background:#9B6DD4;border-top:1px dashed #9B6DD4;height:0;border-bottom:none"></div>One-to-One</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="canvas-wrap">
+    <svg id="svg-root" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+</div>
+
+<!-- INFO PANEL -->
+<div id="info-panel">
+  <div class="info-panel-hdr">
+    <div class="info-panel-dot" id="info-dot"></div>
+    <div class="info-panel-name" id="info-title">Table</div>
+    <button class="close-btn" onclick="closeInfo()">×</button>
+  </div>
+  <div class="info-tabs">
+    <div class="info-tab active" onclick="switchInfoTab('overview',this)">Overview</div>
+    <div class="info-tab" onclick="switchInfoTab('fields',this)">Fields</div>
+    <div class="info-tab" onclick="switchInfoTab('relations',this)">Relations</div>
+  </div>
+  <div class="info-body" id="info-body"></div>
+</div>
+
+<!-- MINIMAP -->
+<div id="minimap">
+  <div id="minimap-inner">
+    <svg id="minimap-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="minimap-label">OVERVIEW</div>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div id="ctx-menu">
+  <div class="ctx-item" onclick="ctxFocus()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    Focus Table
+  </div>
+  <div class="ctx-item" onclick="ctxHighlight()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+    Show Relations
+  </div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="ctxCopyName()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+    Copy Table Name
+  </div>
+  <div class="ctx-item" onclick="ctxCopySQL()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+    Copy as SQL
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast">
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+  <span id="toast-msg"></span>
+</div>
+
+<!-- HOTKEYS PANEL -->
+<div id="hotkeys-panel">
+  <div class="hotkeys-card">
+    <div class="hotkeys-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
+      Keyboard Shortcuts
+    </div>
+    <div class="hotkey-row"><span class="hotkey-desc">Zoom In</span><div class="hotkey-keys"><span class="hotkey-key">+</span><span style="color:var(--text3);font-size:10px;">or</span><span class="hotkey-key">Scroll ↑</span></div></div>
+    <div class="hotkey-row"><span class="hotkey-desc">Zoom Out</span><div class="hotkey-keys"><span class="hotkey-key">-</span><span style="color:var(--text3);font-size:10px;">or</span><span class="hotkey-key">Scroll ↓</span></div></div>
+    <div class="hotkey-row"><span class="hotkey-desc">Fit to Screen</span><div class="hotkey-keys"><span class="hotkey-key">F</span></div></div>
+    <div class="hotkey-row"><span class="hotkey-desc">Reset View</span><div class="hotkey-keys"><span class="hotkey-key">R</span></div></div>
+    <div class="hotkey-row"><span class="hotkey-desc">Toggle Theme</span><div class="hotkey-keys"><span class="hotkey-key">T</span></div></div>
+    <div class="hotkey-row"><span class="hotkey-desc">Toggle Sidebar</span><div class="hotkey-keys"><span class="hotkey-key">S</span></div></div>
+    <div class="hotkey-row"><span class="hotkey-desc">Toggle Minimap</span><div class="hotkey-keys"><span class="hotkey-key">M</span></div></div>
+    <div class="hotkey-row"><span class="hotkey-desc">Toggle Relations</span><div class="hotkey-keys"><span class="hotkey-key">L</span></div></div>
+    <div class="hotkey-row"><span class="hotkey-desc">Search</span><div class="hotkey-keys"><span class="hotkey-key">Ctrl</span><span class="hotkey-key">K</span></div></div>
+    <div class="hotkey-row"><span class="hotkey-desc">Close / Escape</span><div class="hotkey-keys"><span class="hotkey-key">Esc</span></div></div>
+    <div style="margin-top:14px;text-align:right;">
+      <button class="tb-btn" onclick="document.getElementById('hotkeys-panel').classList.remove('visible')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT PANEL -->
+<div id="export-panel">
+  <div class="export-title">Export Diagram</div>
+  <div class="export-opt" onclick="exportSVG()">
+    <div class="export-opt-icon">🖼</div>
+    <div>
+      <div class="export-opt-label">Export SVG</div>
+      <div class="export-opt-desc">Vector format, scalable to any size</div>
+    </div>
+  </div>
+  <div class="export-opt" onclick="exportJSON()">
+    <div class="export-opt-icon">{ }</div>
+    <div>
+      <div class="export-opt-label">Export JSON Schema</div>
+      <div class="export-opt-desc">Full table & relation definitions</div>
+    </div>
+  </div>
+  <div class="export-opt" onclick="exportSQL()">
+    <div class="export-opt-icon">🗃</div>
+    <div>
+      <div class="export-opt-label">Export SQL (CREATE)</div>
+      <div class="export-opt-desc">MySQL CREATE TABLE statements</div>
+    </div>
+  </div>
+  <div style="margin-top:10px;text-align:right;">
+    <button class="tb-btn" onclick="document.getElementById('export-panel').classList.remove('visible')">Cancel</button>
+  </div>
+</div>
+<div id="export-overlay" onclick="document.getElementById('export-panel').classList.remove('visible');this.style.display='none'" style="display:none;position:fixed;inset:0;z-index:4999;"></div>
+
+<!-- HOVER TOOLTIP SVG -->
+<svg id="svg-tooltip" xmlns="http://www.w3.org/2000/svg"></svg>
+
+<script>
+// ═══════════════════════════════════════════════
+// EARLY DECLARATIONS (fix hoisting)
+// ═══════════════════════════════════════════════
+var drag = false;
+var minimapVisible = false;
+var currentHighlightId = null;
+
+// ═══════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════
+const C = {
+  bg:'#080b12', bg2:'#0d1117', bg3:'#111520', bg4:'#161b26',
+  border:'#1e2433', border2:'#2a3040',
+  text:'#e8edf5', text2:'#8b95a8', text3:'#4a5468', text4:'#2e3545',
+  grid:'#1a1d26',
+  pk:{ bg:'#071525', text:'#5aa0e8' },
+  fk:{ bg:'#1e1005', text:'#e09050' },
+  hdr:{
+    blue:  { bg:'#071525', acc:'#4A8FD4', txt:'#6aaaf0', glow:'rgba(74,143,212,0.2)' },
+    orange:{ bg:'#1e1005', acc:'#D48A4A', txt:'#e8a060', glow:'rgba(212,138,74,0.2)' },
+    green: { bg:'#051a0c', acc:'#4AB87A', txt:'#58d090', glow:'rgba(74,184,122,0.2)' },
+    purple:{ bg:'#100820', acc:'#9B6DD4', txt:'#b075e8', glow:'rgba(155,109,212,0.2)' },
+    red:   { bg:'#180505', acc:'#D45454', txt:'#e86060', glow:'rgba(212,84,84,0.2)' },
+    teal:  { bg:'#051818', acc:'#3ABEBD', txt:'#40d4d4', glow:'rgba(58,190,189,0.2)' },
+  }
+};
+const ROW_H=24, HDR_H=38, PAD_BOT=10;
+const GAP_X=80, GAP_Y=100, BAND_H=34;
+const TBL_W=264, CANVAS_W=2400;
+
+const TABLES_DEF = [
+  { id:'users', color:'blue', level:0, group:'Core', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'userName',t:'VARCHAR(100)',k:'f'},{n:'email',t:'VARCHAR(255)',k:'f'},
+    {n:'password',t:'VARCHAR(255)',k:'f'},{n:'role',t:'ENUM',k:'f'},{n:'status',t:'ENUM',k:'f'},
+    {n:'isVerified',t:'TINYINT',k:'f'},{n:'isLoggedOut',t:'TINYINT',k:'f'},
+    {n:'isOnboardingCompleted',t:'TINYINT',k:'f'},{n:'followersCount',t:'INT',k:'f'},
+    {n:'followingCount',t:'INT',k:'f'},{n:'slug',t:'VARCHAR(255)',k:'f'},
+    {n:'verificationTokenHash',t:'VARCHAR',k:'f'},{n:'verificationTokenExpires',t:'DATETIME',k:'f'},
+    {n:'passwordResetTokenHash',t:'VARCHAR',k:'f'},{n:'passwordResetExpires',t:'DATETIME',k:'f'},
+    {n:'passwordChangedAt',t:'DATETIME',k:'f'},
+    {n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'restaurant_profiles', color:'orange', level:1, slot:0, group:'Profiles', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'restaurantName',t:'VARCHAR',k:'f'},{n:'businessEmail',t:'VARCHAR',k:'f'},
+    {n:'phoneNumber',t:'VARCHAR(30)',k:'f'},{n:'restaurantLogoUrl',t:'VARCHAR',k:'f'},
+    {n:'city',t:'VARCHAR(50)',k:'f'},{n:'street',t:'VARCHAR',k:'f'},
+    {n:'postalCode',t:'VARCHAR(10)',k:'f'},{n:'googleMapsLink',t:'VARCHAR',k:'f'},
+    {n:'kitchenCategory',t:'JSON',k:'f'},{n:'bio',t:'TEXT',k:'f'},
+    {n:'workingDays',t:'JSON',k:'f'},{n:'services',t:'JSON',k:'f'},
+    {n:'userId',t:'CHAR(36)',k:'fk'},{n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'users_profiles', color:'blue', level:1, slot:1, group:'Profiles', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'fullName',t:'VARCHAR(100)',k:'f'},{n:'city',t:'VARCHAR(100)',k:'f'},
+    {n:'phoneNumber',t:'VARCHAR(30)',k:'f'},{n:'bio',t:'TEXT',k:'f'},
+    {n:'profilePicture',t:'VARCHAR',k:'f'},{n:'kitchenCategory',t:'JSON',k:'f'},
+    {n:'usageGoal',t:'JSON',k:'f'},
+    {n:'userId',t:'CHAR(36)',k:'fk'},{n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'orders', color:'orange', level:2, slot:0, group:'Order/Commerce', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'userId',t:'CHAR(36)',k:'fk'},{n:'restaurantProfileId',t:'CHAR(36)',k:'fk'},
+    {n:'status',t:'ENUM',k:'f'},{n:'totalPrice',t:'DECIMAL',k:'f'},{n:'deliveryAddress',t:'VARCHAR',k:'f'},
+    {n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'products', color:'green', level:2, slot:1, group:'Product', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'name',t:'VARCHAR(150)',k:'f'},{n:'description',t:'TEXT',k:'f'},
+    {n:'price',t:'DECIMAL(10,2)',k:'f'},{n:'preparingTime',t:'INT',k:'f'},
+    {n:'image',t:'VARCHAR',k:'f'},{n:'category',t:'JSON',k:'f'},
+    {n:'restaurantProfileId',t:'CHAR(36)',k:'fk'},
+    {n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'questions', color:'purple', level:2, slot:2, group:'Community', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'title',t:'VARCHAR(200)',k:'f'},{n:'content',t:'TEXT',k:'f'},
+    {n:'isPinned',t:'TINYINT',k:'f'},{n:'isClosed',t:'TINYINT',k:'f'},{n:'isSolved',t:'TINYINT',k:'f'},
+    {n:'userId',t:'CHAR(36)',k:'fk'},{n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'posts', color:'teal', level:2, slot:3, group:'Social', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'title',t:'VARCHAR',k:'f'},{n:'description',t:'TEXT',k:'f'},
+    {n:'contentType',t:'ENUM',k:'f'},{n:'mediaType',t:'ENUM',k:'f'},{n:'isPinned',t:'TINYINT',k:'f'},
+    {n:'userId',t:'CHAR(36)',k:'fk'},{n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'order_items', color:'orange', level:3, slot:0, group:'Order/Commerce', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'quantity',t:'INT',k:'f'},{n:'unitPrice',t:'DECIMAL',k:'f'},
+    {n:'orderId',t:'CHAR(36)',k:'fk'},{n:'productId',t:'CHAR(36)',k:'fk'},
+    {n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'comment_questions', color:'purple', level:3, slot:1, group:'Community', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'content',t:'TEXT',k:'f'},{n:'userId',t:'CHAR(36)',k:'fk'},
+    {n:'questionId',t:'CHAR(36)',k:'fk'},{n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'like_questions', color:'purple', level:3, slot:2, group:'Community', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'userId',t:'CHAR(36)',k:'fk'},{n:'questionId',t:'CHAR(36)',k:'fk'},
+    {n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'likes_post', color:'teal', level:3, slot:3, group:'Social', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'userId',t:'CHAR(36)',k:'fk'},{n:'postId',t:'CHAR(36)',k:'fk'},
+    {n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'comment_posts', color:'teal', level:3, slot:4, group:'Social', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'text',t:'TEXT',k:'f'},{n:'userId',t:'CHAR(36)',k:'fk'},
+    {n:'postId',t:'CHAR(36)',k:'fk'},{n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'posts_media', color:'red', level:3, slot:5, group:'Media', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'url',t:'VARCHAR',k:'f'},{n:'type',t:'ENUM',k:'f'},{n:'order',t:'INT',k:'f'},
+    {n:'postId',t:'CHAR(36)',k:'fk'},{n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'saved_questions', color:'purple', level:4, slot:0, group:'Community', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'userId',t:'CHAR(36)',k:'fk'},{n:'questionId',t:'CHAR(36)',k:'fk'},
+    {n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'saved_posts', color:'teal', level:4, slot:1, group:'Social', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'userId',t:'CHAR(36)',k:'fk'},{n:'postId',t:'CHAR(36)',k:'fk'},
+    {n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+  { id:'cart_items', color:'green', level:4, slot:2, group:'Product', fields:[
+    {n:'id',t:'CHAR(36)',k:'pk'},{n:'quantity',t:'INT',k:'f'},{n:'usersProfileId',t:'CHAR(36)',k:'fk'},
+    {n:'productId',t:'CHAR(36)',k:'fk'},{n:'restaurantProfileId',t:'CHAR(36)',k:'fk'},
+    {n:'createdAt',t:'DATETIME',k:'f'},{n:'updatedAt',t:'DATETIME',k:'f'}
+  ]},
+];
+
+const RELATIONS = [
+  {from:'users',to:'users_profiles',type:'11'},
+  {from:'users',to:'restaurant_profiles',type:'1m'},
+  {from:'users',to:'orders',type:'1m'},
+  {from:'users',to:'questions',type:'1m'},
+  {from:'users',to:'posts',type:'1m'},
+  {from:'users_profiles',to:'cart_items',type:'1m'},
+  {from:'restaurant_profiles',to:'orders',type:'1m'},
+  {from:'restaurant_profiles',to:'products',type:'1m'},
+  {from:'orders',to:'order_items',type:'1m'},
+  {from:'products',to:'order_items',type:'1m'},
+  {from:'products',to:'cart_items',type:'1m'},
+  {from:'questions',to:'comment_questions',type:'1m'},
+  {from:'questions',to:'like_questions',type:'1m'},
+  {from:'questions',to:'saved_questions',type:'1m'},
+  {from:'posts',to:'likes_post',type:'1m'},
+  {from:'posts',to:'comment_posts',type:'1m'},
+  {from:'posts',to:'posts_media',type:'1m'},
+  {from:'posts',to:'saved_posts',type:'1m'},
+];
+
+const LEVEL_LABELS = [
+  'Level 0 — Core Entities',
+  'Level 1 — Profiles & Social',
+  'Level 2 — Main Functional Entities',
+  'Level 3 — Engagement & Logs',
+  'Level 4 — Saved & Cart'
+];
+
+// ═══════════════════════════════════════════════
+// LAYOUT CALC
+// ═══════════════════════════════════════════════
+function tblH(t) { return HDR_H + t.fields.length * ROW_H + PAD_BOT; }
+
+const slotsPerLevel = [1, 2, 4, 6, 3];
+const levelY = [];
+let curY = 40;
+for (let lv = 0; lv < 5; lv++) {
+  levelY.push(curY);
+  const tablesInLevel = TABLES_DEF.filter(t => t.level === lv);
+  const maxH = Math.max(...tablesInLevel.map(tblH));
+  curY += maxH + GAP_Y + BAND_H;
+}
+
+TABLES_DEF.forEach(t => {
+  const slots = slotsPerLevel[t.level];
+  const totalW = slots * TBL_W + (slots - 1) * GAP_X;
+  const startX = (CANVAS_W - totalW) / 2;
+  t.x = t.level === 0 ? (CANVAS_W - TBL_W) / 2 : startX + t.slot * (TBL_W + GAP_X);
+  t.y = levelY[t.level] + BAND_H;
+  t.w = TBL_W;
+});
+
+const totalSvgH = curY + 40;
+
+// Update stats
+const totalFields = TABLES_DEF.reduce((s,t) => s + t.fields.length, 0);
+document.getElementById('stat-tables').textContent = TABLES_DEF.length;
+document.getElementById('stat-fields').textContent = totalFields;
+document.getElementById('stat-rels').textContent = RELATIONS.length;
+
+// ═══════════════════════════════════════════════
+// SVG BUILD
+// ═══════════════════════════════════════════════
+const svg = document.getElementById('svg-root');
+const ns = 'http://www.w3.org/2000/svg';
+svg.setAttribute('width', CANVAS_W);
+svg.setAttribute('height', totalSvgH);
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(ns, tag);
+  Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, String(v)));
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(content, attrs, parent) {
+  const e = el('text', attrs, parent);
+  e.textContent = content;
+  return e;
+}
+
+// Defs
+const defs = el('defs', {}, svg);
+// Gradient for header
+Object.entries(C.hdr).forEach(([name, hdr]) => {
+  const g = el('linearGradient', {id:`hg-${name}`,x1:'0%',y1:'0%',x2:'100%',y2:'0%'}, defs);
+  el('stop', {offset:'0%','stop-color':hdr.acc,'stop-opacity':0.18}, g);
+  el('stop', {offset:'100%','stop-color':hdr.bg,'stop-opacity':1}, g);
+});
+// Arrow markers
+const mk = el('marker',{id:'arr',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse'}, defs);
+el('path',{d:'M1 1L9 5L1 9',fill:'none',stroke:'context-stroke','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round'}, mk);
+const mk2 = el('marker',{id:'arr-dashed',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse'}, defs);
+el('path',{d:'M1 1L9 5L1 9',fill:'none',stroke:'context-stroke','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round'}, mk2);
+
+// Background rect (no grid—we use CSS)
+const bandG = el('g', {id:'bands'}, svg);
+const relG  = el('g', {id:'rels'}, svg);
+const tblG  = el('g', {id:'tbls'}, svg);
+
+// Level bands
+for (let lv = 0; lv < 5; lv++) {
+  const by = levelY[lv];
+  const colors = ['#4A8FD4','#D48A4A','#4AB87A','#9B6DD4','#3ABEBD'];
+  el('rect', {x:20,y:by,width:CANVAS_W-40,height:BAND_H-6,rx:7,fill:C.bg3,opacity:0.7}, bandG);
+  el('rect', {x:20,y:by,width:3,height:BAND_H-6,rx:2,fill:colors[lv]}, bandG);
+  txt(LEVEL_LABELS[lv], {x:32,y:by+(BAND_H-6)/2,'font-family':"'JetBrains Mono',monospace",'font-size':10,'font-weight':600,fill:colors[lv],'dominant-baseline':'central','letter-spacing':1}, bandG);
+}
+
+// Relations
+const tableById = Object.fromEntries(TABLES_DEF.map(t => [t.id, t]));
+let showRel = true;
+
+RELATIONS.forEach(r => {
+  const ft = tableById[r.from], tt = tableById[r.to];
+  if (!ft || !tt) return;
+  const color = r.type === '11' ? C.hdr.purple.acc : C.hdr[ft.color].acc;
+  const fp = { x: ft.x + ft.w/2, y: ft.y + (ft.level <= tt.level ? tblH(ft) : 0) };
+  const tp = { x: tt.x + tt.w/2, y: tt.y + (ft.level <= tt.level ? 0 : tblH(tt)) };
+  const my = (fp.y + tp.y) / 2;
+  el('path', {
+    class: 'rel-line',
+    'data-from': r.from, 'data-to': r.to,
+    d: `M${fp.x},${fp.y} C${fp.x},${my} ${tp.x},${my} ${tp.x},${tp.y}`,
+    fill: 'none', stroke: color,
+    'stroke-width': r.type === '11' ? 1.4 : 1.6,
+    'stroke-dasharray': r.type === '11' ? '5,3' : 'none',
+    'marker-end': 'url(#arr)',
+    opacity: 0.45
+  }, relG);
+});
+
+// Table Cards
+const tableElMap = {};
+let currentInfoTable = null;
+let currentInfoTab = 'overview';
+let ctxTarget = null;
+
+TABLES_DEF.forEach(t => {
+  const h = tblH(t), hdr = C.hdr[t.color];
+  const g = el('g', {
+    class: 'tbl-card',
+    id: `tbl-${t.id}`,
+    transform: `translate(${t.x},${t.y})`
+  }, tblG);
+  tableElMap[t.id] = g;
+
+  // Shadow
+  el('rect', {x:4,y:6,width:t.w,height:h,rx:11,fill:'rgba(0,0,0,0.4)'}, g);
+  // Body bg
+  el('rect', {x:0,y:0,width:t.w,height:h,rx:10,fill:C.bg2,stroke:hdr.acc,'stroke-width':0.8,'stroke-opacity':0.4}, g);
+  // Header gradient fill
+  el('rect', {x:0,y:0,width:t.w,height:HDR_H,rx:10,fill:`url(#hg-${t.color})`}, g);
+  // Header bottom square corners fill
+  el('rect', {x:0,y:HDR_H-10,width:t.w,height:10,fill:hdr.bg}, g);
+  // Left accent bar
+  el('rect', {x:0,y:0,width:3,height:HDR_H,rx:2,fill:hdr.acc}, g);
+  // Table name
+  txt(t.id, {x:14,y:HDR_H/2+1,'font-size':12,'font-weight':600,fill:hdr.txt,'dominant-baseline':'central','font-family':"'JetBrains Mono',monospace"}, g);
+  // Field count
+  txt(t.fields.length + ' cols', {x:t.w-10,y:HDR_H/2+1,'font-size':9,fill:hdr.txt,opacity:0.5,'text-anchor':'end','dominant-baseline':'central','font-family':"'JetBrains Mono',monospace"}, g);
+
+  // Fields area bg
+  el('rect', {x:0,y:HDR_H,width:t.w,height:h-HDR_H,fill:C.bg2,'stroke-opacity':0}, g);
+
+  // Fields
+  t.fields.forEach((f, i) => {
+    const fy = HDR_H + i * ROW_H;
+    const cy = fy + ROW_H/2 + 1;
+    const rg = el('g', {class:'frow'}, g);
+    if (i > 0) el('line', {x1:0,y1:fy,x2:t.w,y2:fy,stroke:C.border,'stroke-width':0.4}, rg);
+
+    if (f.k === 'pk') {
+      el('rect', {x:0,y:fy,width:t.w,height:ROW_H,fill:C.pk.bg,opacity:0.6}, rg);
+      txt('🔑', {x:7,y:cy,'font-size':9,'dominant-baseline':'central'}, rg);
+      txt(f.n, {x:24,y:cy,'font-size':10,'font-weight':600,fill:C.pk.text,'dominant-baseline':'central','font-family':"'JetBrains Mono',monospace"}, rg);
+    } else if (f.k === 'fk') {
+      el('rect', {x:0,y:fy,width:t.w,height:ROW_H,fill:C.fk.bg,opacity:0.6}, rg);
+      txt('🔗', {x:7,y:cy,'font-size':9,'dominant-baseline':'central'}, rg);
+      txt(f.n, {x:24,y:cy,'font-size':10,fill:C.fk.text,'dominant-baseline':'central','font-family':"'JetBrains Mono',monospace"}, rg);
+    } else {
+      el('circle', {cx:12,cy:cy,r:2.5,fill:C.text3}, rg);
+      txt(f.n, {x:22,y:cy,'font-size':10,fill:C.text2,'dominant-baseline':'central','font-family':"'JetBrains Mono',monospace"}, rg);
+    }
+    txt(f.t, {x:t.w-8,y:cy,'font-size':8,fill:C.text3,'text-anchor':'end','dominant-baseline':'central','font-family':"'JetBrains Mono',monospace"}, rg);
+  });
+
+  // Bottom rounded cap
+  el('rect', {x:0,y:h-8,width:t.w,height:8,rx:4,fill:C.bg2,'stroke-opacity':0}, g);
+  // Outer border
+  el('rect', {x:0,y:0,width:t.w,height:h,rx:10,fill:'none',stroke:hdr.acc,'stroke-width':1,opacity:0.25}, g);
+
+  // Click & context menu
+  g.addEventListener('click', e => { e.stopPropagation(); focusTable(t.id); });
+  g.addEventListener('contextmenu', e => {
+    e.preventDefault(); e.stopPropagation();
+    ctxTarget = t.id;
+    showCtxMenu(e.clientX, e.clientY);
+  });
+
+  // ── HOVER: dim others, highlight relations ──
+  g.addEventListener('mouseenter', e => {
+    if (drag) return;
+    hoverHighlight(t.id);
+    showHoverTooltip(t.id, e.clientX, e.clientY);
+  });
+  g.addEventListener('mousemove', e => {
+    positionHoverTooltip(e.clientX, e.clientY);
+  });
+  g.addEventListener('mouseleave', () => {
+    clearHoverHighlight();
+    hideHoverTooltip();
+  });
+});
+
+// ═══════════════════════════════════════════════
+// HOVER HIGHLIGHT & TOOLTIP
+// ═══════════════════════════════════════════════
+let isHovering = false;
+let hoverTimer = null;
+
+function hoverHighlight(id) {
+  // Don't apply hover if a click-highlight is already active
+  if (currentHighlightId && currentHighlightId !== id) return;
+  isHovering = true;
+  const related = new Set([id]);
+  RELATIONS.forEach(r => {
+    if (r.from === id) related.add(r.to);
+    if (r.to === id) related.add(r.from);
+  });
+  TABLES_DEF.forEach(t => {
+    const g = tableElMap[t.id];
+    if (!g) return;
+    if (related.has(t.id)) {
+      g.style.opacity = '1';
+      g.style.filter = t.id === id
+        ? 'drop-shadow(0 0 10px ' + C.hdr[t.color].glow.replace('0.2','0.6') + ')'
+        : 'drop-shadow(0 0 6px ' + C.hdr[t.color].glow + ')';
+    } else {
+      g.style.opacity = '0.08';
+      g.style.filter = '';
+    }
+  });
+  document.querySelectorAll('.rel-line').forEach(l => {
+    const f = l.getAttribute('data-from'), to = l.getAttribute('data-to');
+    const active = f === id || to === id;
+    l.style.opacity = active ? '0.95' : '0.02';
+    l.setAttribute('stroke-width', active ? '2.4' : '1');
+    if (active) l.style.filter = 'drop-shadow(0 0 3px currentColor)';
+    else l.style.filter = '';
+  });
+}
+
+function clearHoverHighlight() {
+  if (!isHovering) return;
+  isHovering = false;
+  // If a click-highlight is active, restore that state
+  if (currentHighlightId) {
+    highlightTableRelations(currentHighlightId);
+    return;
+  }
+  TABLES_DEF.forEach(t => {
+    const g = tableElMap[t.id];
+    if (g) { g.style.opacity = '1'; g.style.filter = ''; }
+  });
+  document.querySelectorAll('.rel-line').forEach(l => {
+    l.style.opacity = '0.45';
+    l.setAttribute('stroke-width', '1.6');
+    l.style.filter = '';
+  });
+}
+
+function showHoverTooltip(id, mx, my) {
+  const t = tableById[id]; if (!t) return;
+  const hdr = C.hdr[t.color];
+  const outgoing = RELATIONS.filter(r => r.from === id);
+  const incoming = RELATIONS.filter(r => r.to === id);
+  const totalRels = outgoing.length + incoming.length;
+  const ns = 'http://www.w3.org/2000/svg';
+
+  // --- layout constants ---
+  const TW = 280, PAD = 18, ROW = 32, HDR = 52;
+  const SECTION_H = 22;
+  const isDark = !document.body.classList.contains('light');
+  const BG    = isDark ? '#0d1117' : '#ffffff';
+  const BG2   = isDark ? '#111520' : '#f7f9fc';
+  const BORDER= isDark ? '#2a3040' : '#dde2ec';
+  const TXT   = isDark ? '#e8edf5' : '#0f1520';
+  const TXT2  = isDark ? '#8b95a8' : '#3d4a5c';
+  const TXT3  = isDark ? '#4a5468' : '#7888a0';
+
+  // build rows list
+  const rows = [];
+  if (outgoing.length) {
+    rows.push({ type: 'section', label: `OUTGOING  (${outgoing.length})`, dir: '→' });
+    outgoing.forEach(r => {
+      const tc = tableById[r.to];
+      rows.push({ type: 'rel', name: r.to, badge: r.type === '11' ? '1:1' : '1:N', color: tc ? C.hdr[tc.color].acc : hdr.acc, dir: '→' });
+    });
+  }
+  if (incoming.length) {
+    if (outgoing.length) rows.push({ type: 'gap' });
+    rows.push({ type: 'section', label: `INCOMING  (${incoming.length})`, dir: '←' });
+    incoming.forEach(r => {
+      const fc = tableById[r.from];
+      rows.push({ type: 'rel', name: r.from, badge: r.type === '11' ? '1:1' : 'N:1', color: fc ? C.hdr[fc.color].acc : hdr.acc, dir: '←' });
+    });
+  }
+  if (!totalRels) rows.push({ type: 'empty' });
+
+  // compute height
+  let contentH = 0;
+  rows.forEach(r => {
+    if (r.type === 'section') contentH += SECTION_H;
+    else if (r.type === 'gap') contentH += 8;
+    else if (r.type === 'empty') contentH += ROW;
+    else contentH += ROW;
+  });
+  const TH = HDR + contentH + PAD;
+
+  const svg2 = document.getElementById('svg-tooltip');
+  svg2.innerHTML = '';
+  svg2.setAttribute('width', TW);
+  svg2.setAttribute('height', TH);
+  svg2.setAttribute('viewBox', `0 0 ${TW} ${TH}`);
+
+  function svgEl(tag, attrs, parent) {
+    const e = document.createElementNS(ns, tag);
+    Object.entries(attrs).forEach(([k,v]) => e.setAttribute(k, v));
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function svgTxt(content, attrs, parent) {
+    const e = svgEl('text', attrs, parent);
+    e.textContent = content;
+    return e;
+  }
+
+  // --- Card background ---
+  // Outer border glow
+  svgEl('rect', { x:1,y:1, width:TW-2, height:TH-2, rx:14,
+    fill:'none', stroke: hdr.acc, 'stroke-width':1.5, opacity:0.35 }, svg2);
+  // Main body
+  svgEl('rect', { x:2,y:2, width:TW-4, height:TH-4, rx:13, fill:BG }, svg2);
+  // Header area
+  svgEl('rect', { x:2,y:2, width:TW-4, height:HDR-2, rx:13, fill:BG2 }, svg2);
+  svgEl('rect', { x:2,y:HDR-10, width:TW-4, height:12, fill:BG2 }, svg2);
+  // Header accent bar
+  svgEl('rect', { x:2,y:2, width:4, height:HDR-2, rx:2, fill:hdr.acc }, svg2);
+  // Separator line
+  svgEl('line', { x1:PAD, y1:HDR, x2:TW-PAD, y2:HDR, stroke:BORDER, 'stroke-width':1 }, svg2);
+
+  // Header: dot + name + badge
+  svgEl('circle', { cx: PAD+10, cy: HDR/2, r:6, fill:hdr.acc }, svg2);
+  svgTxt(id, { x: PAD+24, y: HDR/2+1,
+    'font-family':"'JetBrains Mono',monospace",
+    'font-size': 15, 'font-weight': 700, fill: TXT,
+    'dominant-baseline':'central' }, svg2);
+
+  // badge pill
+  const badgeLabel = totalRels + ' rel' + (totalRels !== 1 ? 's' : '');
+  const badgeW = badgeLabel.length * 7.5 + 16;
+  const bx = TW - PAD - badgeW;
+  svgEl('rect', { x:bx, y:HDR/2-10, width:badgeW, height:20, rx:10,
+    fill: hdr.acc + '28' }, svg2);
+  svgTxt(badgeLabel, { x: bx + badgeW/2, y: HDR/2+1,
+    'font-family':"'JetBrains Mono',monospace",
+    'font-size':11, 'font-weight':700, fill: hdr.acc,
+    'text-anchor':'middle', 'dominant-baseline':'central' }, svg2);
+
+  // --- Rows ---
+  let cy = HDR + 10;
+  rows.forEach(row => {
+    if (row.type === 'gap') { cy += 8; return; }
+    if (row.type === 'section') {
+      svgTxt(row.label, { x: PAD, y: cy + SECTION_H/2,
+        'font-family':"'Space Grotesk',sans-serif",
+        'font-size': 9, 'font-weight': 700, fill: TXT3,
+        'dominant-baseline':'central', 'letter-spacing':1 }, svg2);
+      cy += SECTION_H;
+      return;
+    }
+    if (row.type === 'empty') {
+      svgTxt('No relations', { x: PAD, y: cy + ROW/2,
+        'font-family':"'JetBrains Mono',monospace",
+        'font-size':13, fill: TXT3, 'dominant-baseline':'central' }, svg2);
+      cy += ROW; return;
+    }
+    // rel row background on hover simulation — just subtle stripe
+    svgEl('rect', { x: PAD-4, y: cy+2, width: TW-PAD*2+8, height: ROW-4, rx:7,
+      fill: row.color + '0d' }, svg2);
+
+    // direction arrow
+    svgTxt(row.dir, { x: PAD+4, y: cy + ROW/2,
+      'font-family':"'JetBrains Mono',monospace",
+      'font-size':13, fill: TXT3, 'dominant-baseline':'central' }, svg2);
+
+    // table name
+    svgTxt(row.name, { x: PAD+22, y: cy + ROW/2,
+      'font-family':"'JetBrains Mono',monospace",
+      'font-size':13, 'font-weight':600, fill: row.color,
+      'dominant-baseline':'central' }, svg2);
+
+    // badge pill
+    const bw = row.badge.length * 7 + 14;
+    const bpx = TW - PAD - bw;
+    svgEl('rect', { x:bpx, y: cy + ROW/2 - 10, width:bw, height:20, rx:6,
+      fill: isDark ? '#1e2433' : '#eef1f6',
+      stroke: BORDER, 'stroke-width':0.8 }, svg2);
+    svgTxt(row.badge, { x: bpx + bw/2, y: cy + ROW/2+1,
+      'font-family':"'JetBrains Mono',monospace",
+      'font-size':11, 'font-weight':700, fill: TXT2,
+      'text-anchor':'middle', 'dominant-baseline':'central' }, svg2);
+
+    // separator
+    if (cy + ROW < HDR + contentH + 4)
+      svgEl('line', { x1:PAD, y1:cy+ROW-1, x2:TW-PAD, y2:cy+ROW-1,
+        stroke: BORDER, 'stroke-width':0.6, opacity:0.5 }, svg2);
+
+    cy += ROW;
+  });
+
+  svg2.classList.add('visible');
+  positionHoverTooltip(mx, my);
+}
+
+function positionHoverTooltip(mx, my) {
+  const tip = document.getElementById('svg-tooltip');
+  if (!tip.classList.contains('visible')) return;
+  const TW = parseInt(tip.getAttribute('width'));
+  const TH = parseInt(tip.getAttribute('height'));
+  const margin = 18;
+  let left = mx + margin;
+  let top  = my - TH / 2;
+  if (left + TW > window.innerWidth - 10) left = mx - TW - margin;
+  if (top < 60) top = 60;
+  if (top + TH > window.innerHeight - 10) top = window.innerHeight - TH - 10;
+  tip.style.left = left + 'px';
+  tip.style.top  = top  + 'px';
+}
+
+function hideHoverTooltip() {
+  document.getElementById('svg-tooltip').classList.remove('visible');
+}
+
+// ═══════════════════════════════════════════════
+// SIDEBAR BUILD
+// ═══════════════════════════════════════════════
+const sidebarList = document.getElementById('sidebar-list');
+let currentFilter = 'all';
+
+function buildSidebar(filter = 'all') {
+  sidebarList.innerHTML = '';
+  const groups = [...new Set(TABLES_DEF.map(t => t.group))];
+  groups.forEach(gName => {
+    const tables = TABLES_DEF.filter(t => t.group === gName && (filter === 'all' || t.group.toLowerCase().includes(filter.toLowerCase())));
+    if (!tables.length) return;
+    const hd = document.createElement('li');
+    hd.className = 'sb-group-hd';
+    hd.textContent = gName;
+    sidebarList.appendChild(hd);
+    tables.forEach(t => {
+      const li = document.createElement('li');
+      li.className = 'sb-item';
+      li.id = `sb-${t.id}`;
+      li.innerHTML = `<span class="sb-dot" style="background:${C.hdr[t.color].acc}"></span>${t.id}<span class="sb-count">${t.fields.length}</span>`;
+      li.addEventListener('click', () => focusTable(t.id));
+      sidebarList.appendChild(li);
+    });
+  });
+}
+buildSidebar();
+
+function filterGroup(group, el) {
+  document.querySelectorAll('.sb-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  buildSidebar(group === 'all' ? 'all' : group);
+}
+
+// ═══════════════════════════════════════════════
+// PAN & ZOOM
+// ═══════════════════════════════════════════════
+let scale = 0.5, tx = 0, ty = 30;
+const wrap = document.getElementById('canvas-wrap');
+
+function applyT() {
+  svg.style.transform = `translate(${tx}px,${ty}px) scale(${scale})`;
+  document.getElementById('zoom-badge').textContent = Math.round(scale * 100) + '%';
+  updateMinimapViewport();
+}
+
+function fitToScreen() {
+  const r = wrap.getBoundingClientRect();
+  const scaleX = (r.width - 40) / CANVAS_W;
+  const scaleY = (r.height - 40) / totalSvgH;
+  scale = Math.min(scaleX, scaleY, 1);
+  tx = (r.width - CANVAS_W * scale) / 2;
+  ty = (r.height - totalSvgH * scale) / 2;
+  applyT();
+}
+fitToScreen();
+
+function resetView() { fitToScreen(); clearHighlight(); showToast('View reset'); }
+
+let sx, sy, stx, sty;
+wrap.addEventListener('mousedown', e => {
+  if (e.target.closest('.tbl-card')) return;
+  drag = true; sx = e.clientX; sy = e.clientY; stx = tx; sty = ty;
+  wrap.classList.add('panning');
+});
+window.addEventListener('mousemove', e => {
+  if (!drag) return;
+  tx = stx + e.clientX - sx; ty = sty + e.clientY - sy; applyT();
+});
+window.addEventListener('mouseup', () => { drag = false; wrap.classList.remove('panning'); });
+
+wrap.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = wrap.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  const f = e.deltaY > 0 ? 0.9 : 1.12;
+  const ns2 = Math.max(0.08, Math.min(4, scale * f));
+  tx = mx - (mx - tx) * (ns2 / scale);
+  ty = my - (my - ty) * (ns2 / scale);
+  scale = ns2; applyT();
+}, {passive: false});
+
+function zoom(f) {
+  const r = wrap.getBoundingClientRect(), mx = r.width/2, my = r.height/2;
+  const ns2 = Math.max(0.08, Math.min(4, scale * f));
+  tx = mx - (mx - tx) * (ns2 / scale);
+  ty = my - (my - ty) * (ns2 / scale);
+  scale = ns2; applyT();
+}
+
+// Touch support
+let lastTouchDist = 0, lastTouchMid = null;
+wrap.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    lastTouchDist = Math.sqrt(dx*dx + dy*dy);
+    lastTouchMid = {x: (e.touches[0].clientX + e.touches[1].clientX)/2, y: (e.touches[0].clientY + e.touches[1].clientY)/2};
+  } else if (e.touches.length === 1) {
+    drag = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY; stx = tx; sty = ty;
+  }
+}, {passive: true});
+wrap.addEventListener('touchmove', e => {
+  if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const f = dist / lastTouchDist;
+    const r = wrap.getBoundingClientRect();
+    const mx = lastTouchMid.x - r.left, my = lastTouchMid.y - r.top;
+    const ns2 = Math.max(0.08, Math.min(4, scale * f));
+    tx = mx - (mx - tx) * (ns2 / scale);
+    ty = my - (my - ty) * (ns2 / scale);
+    scale = ns2; lastTouchDist = dist; applyT();
+  } else if (e.touches.length === 1 && drag) {
+    tx = stx + e.touches[0].clientX - sx;
+    ty = sty + e.touches[0].clientY - sy; applyT();
+  }
+}, {passive: true});
+wrap.addEventListener('touchend', () => { drag = false; });
+
+// ═══════════════════════════════════════════════
+// HIGHLIGHT & FOCUS
+// ═══════════════════════════════════════════════
+function highlightTableRelations(id) {
+  currentHighlightId = id;
+  const related = new Set([id]);
+  RELATIONS.forEach(r => {
+    if (r.from === id) related.add(r.to);
+    if (r.to === id) related.add(r.from);
+  });
+  TABLES_DEF.forEach(t => {
+    const g = tableElMap[t.id];
+    if (g) g.style.opacity = related.has(t.id) ? '1' : '0.06';
+  });
+  document.querySelectorAll('.rel-line').forEach(l => {
+    const f = l.getAttribute('data-from'), to = l.getAttribute('data-to');
+    const active = f === id || to === id;
+    l.style.opacity = active ? '0.9' : '0.02';
+    l.setAttribute('stroke-width', active ? '2.2' : '1.2');
+  });
+  // Update sidebar focus
+  document.querySelectorAll('.sb-item').forEach(li => li.classList.remove('focused'));
+  const sbItem = document.getElementById(`sb-${id}`);
+  if (sbItem) {
+    sbItem.classList.add('focused');
+    sbItem.scrollIntoView({block:'nearest'});
+  }
+}
+
+function clearHighlight() {
+  currentHighlightId = null;
+  TABLES_DEF.forEach(t => { const g = tableElMap[t.id]; if (g) { g.style.opacity = '1'; g.style.filter = ''; } });
+  document.querySelectorAll('.rel-line').forEach(l => {
+    l.style.opacity = '0.45';
+    l.setAttribute('stroke-width', '1.6');
+    l.style.filter = '';
+  });
+  document.querySelectorAll('.sb-item').forEach(li => li.classList.remove('focused'));
+}
+
+function focusTable(id) {
+  const t = tableById[id]; if (!t) return;
+  const r = wrap.getBoundingClientRect(), fh = tblH(t);
+  tx = r.width/2 - (t.x + t.w/2) * scale;
+  ty = r.height/2 - (t.y + fh/2) * scale;
+  applyT();
+  highlightTableRelations(id);
+  showTableInfo(id);
+  currentInfoTable = id;
+  const card = tableElMap[id];
+  if (card) {
+    card.style.filter = 'drop-shadow(0 0 12px rgba(74,143,212,0.5)) brightness(1.3)';
+    setTimeout(() => { card.style.filter = ''; }, 450);
+  }
+}
+
+// ═══════════════════════════════════════════════
+// INFO PANEL
+// ═══════════════════════════════════════════════
+function showTableInfo(id) {
+  const t = tableById[id]; if (!t) return;
+  const hdr = C.hdr[t.color];
+  document.getElementById('info-dot').style.background = hdr.acc;
+  document.getElementById('info-title').textContent = t.id;
+  document.getElementById('info-panel').classList.add('visible');
+  currentInfoTable = id;
+  renderInfoTab(currentInfoTab, t);
+}
+
+function renderInfoTab(tab, t) {
+  const body = document.getElementById('info-body');
+  if (tab === 'overview') {
+    const pkCount = t.fields.filter(f => f.k === 'pk').length;
+    const fkCount = t.fields.filter(f => f.k === 'fk').length;
+    const relCount = RELATIONS.filter(r => r.from === t.id || r.to === t.id).length;
+    body.innerHTML = `
+      <div class="info-row"><span class="info-label">Group</span><span class="info-val">${t.group}</span></div>
+      <div class="info-row"><span class="info-label">Level</span><span class="info-val">${t.level}</span></div>
+      <div class="info-row"><span class="info-label">Total Fields</span><span class="info-val">${t.fields.length}</span></div>
+      <div class="info-row"><span class="info-label">Primary Keys</span><span class="info-val"><span class="info-badge badge-pk">${pkCount} PK</span></span></div>
+      <div class="info-row"><span class="info-label">Foreign Keys</span><span class="info-val"><span class="info-badge badge-fk">${fkCount} FK</span></span></div>
+      <div class="info-row"><span class="info-label">Relations</span><span class="info-val">${relCount}</span></div>
+    `;
+  } else if (tab === 'fields') {
+    body.innerHTML = t.fields.map(f => `
+      <div class="field-row">
+        <span class="field-icon">${f.k==='pk'?'🔑':f.k==='fk'?'🔗':'•'}</span>
+        <span class="field-name" style="color:${f.k==='pk'?C.pk.text:f.k==='fk'?C.fk.text:C.text2}">${f.n}</span>
+        <span class="field-type">${f.t}</span>
+      </div>
+    `).join('');
+  } else if (tab === 'relations') {
+    const outgoing = RELATIONS.filter(r => r.from === t.id);
+    const incoming = RELATIONS.filter(r => r.to === t.id);
+    let html = '';
+    if (outgoing.length) {
+      html += '<div style="font-size:9px;color:var(--text4);text-transform:uppercase;letter-spacing:1px;padding:6px 0 4px;">Outgoing</div>';
+      outgoing.forEach(r => {
+        const tc = tableById[r.to];
+        html += `<div class="info-row"><span class="info-label" style="cursor:pointer;color:${C.hdr[tc?.color]?.acc||'var(--accent)'}" onclick="focusTable('${r.to}')">${r.to}</span><span class="info-val" style="font-size:9px;">${r.type==='11'?'1:1':'1:N'}</span></div>`;
+      });
+    }
+    if (incoming.length) {
+      html += '<div style="font-size:9px;color:var(--text4);text-transform:uppercase;letter-spacing:1px;padding:8px 0 4px;">Incoming</div>';
+      incoming.forEach(r => {
+        const fc = tableById[r.from];
+        html += `<div class="info-row"><span class="info-label" style="cursor:pointer;color:${C.hdr[fc?.color]?.acc||'var(--accent)'}" onclick="focusTable('${r.from}')">${r.from}</span><span class="info-val" style="font-size:9px;">${r.type==='11'?'1:1':'N:1'}</span></div>`;
+      });
+    }
+    body.innerHTML = html || '<div style="color:var(--text3);font-size:11px;padding:8px 0;">No relations</div>';
+  }
+}
+
+function switchInfoTab(tab, el) {
+  document.querySelectorAll('.info-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  currentInfoTab = tab;
+  if (currentInfoTable) renderInfoTab(tab, tableById[currentInfoTable]);
+}
+
+function closeInfo() {
+  document.getElementById('info-panel').classList.remove('visible');
+  currentInfoTable = null;
+}
+
+// ═══════════════════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════════════════
+function doSearch(val) {
+  val = val.toLowerCase().trim();
+  document.getElementById('search-clear').style.display = val ? 'block' : 'none';
+  if (!val) { clearHighlight(); return; }
+  let found = null;
+  TABLES_DEF.forEach(t => {
+    const g = tableElMap[t.id];
+    const match = t.id.toLowerCase().includes(val) || t.fields.some(f => f.n.toLowerCase().includes(val));
+    if (g) g.style.opacity = match ? '1' : '0.04';
+    document.querySelectorAll('.rel-line').forEach(l => { l.style.opacity = '0.08'; });
+    if (match && !found) found = t;
+  });
+  if (found) focusTable(found.id);
+}
+
+function clearSearch() {
+  document.getElementById('search').value = '';
+  document.getElementById('search-clear').style.display = 'none';
+  clearHighlight();
+}
+
+// ═══════════════════════════════════════════════
+// SIDEBAR TOGGLE
+// ═══════════════════════════════════════════════
+let sidebarOpen = true;
+function toggleSidebar() {
+  sidebarOpen = !sidebarOpen;
+  document.getElementById('sidebar').classList.toggle('collapsed', !sidebarOpen);
+  document.getElementById('sidebar-btn').classList.toggle('active', sidebarOpen);
+  document.getElementById('minimap').style.left = sidebarOpen ? 'calc(var(--sidebar-w) + 14px)' : '14px';
+}
+document.getElementById('sidebar-btn').classList.add('active');
+
+// ═══════════════════════════════════════════════
+// THEME
+// ═══════════════════════════════════════════════
+let isLight = false;
+function toggleTheme() {
+  isLight = !isLight;
+  document.body.classList.toggle('light', isLight);
+  document.getElementById('theme-btn').innerHTML = isLight
+    ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> Dark`
+    : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg> Light`;
+}
+
+// ═══════════════════════════════════════════════
+// RELATIONS TOGGLE
+// ═══════════════════════════════════════════════
+let relVisible = true;
+function toggleRel() {
+  relVisible = !relVisible;
+  relG.style.display = relVisible ? '' : 'none';
+  const btn = document.getElementById('rel-btn');
+  btn.classList.toggle('active', relVisible);
+  showToast(relVisible ? 'Relations shown' : 'Relations hidden');
+}
+
+// ═══════════════════════════════════════════════
+// MINIMAP
+// ═══════════════════════════════════════════════
+function toggleMinimap() {
+  minimapVisible = !minimapVisible;
+  const mm = document.getElementById('minimap');
+  mm.style.display = minimapVisible ? 'block' : 'none';
+  document.getElementById('minimap-btn').classList.toggle('active', minimapVisible);
+  if (minimapVisible) renderMinimap();
+}
+
+function renderMinimap() {
+  const minimapSvg = document.getElementById('minimap-svg');
+  minimapSvg.innerHTML = '';
+  const mw = 190, mh = 130;
+  const s = Math.min(mw / CANVAS_W, mh / totalSvgH);
+  el('rect', {width:mw,height:mh,fill:C.bg2}, minimapSvg);
+  RELATIONS.forEach(r => {
+    const ft = tableById[r.from], tt = tableById[r.to];
+    if (!ft || !tt) return;
+    const color = r.type==='11' ? C.hdr.purple.acc : C.hdr[ft.color].acc;
+    el('line', {x1:(ft.x+ft.w/2)*s,y1:(ft.y+tblH(ft)/2)*s,x2:(tt.x+tt.w/2)*s,y2:(tt.y+tblH(tt)/2)*s,stroke:color,'stroke-width':0.6,opacity:0.4}, minimapSvg);
+  });
+  TABLES_DEF.forEach(t => {
+    el('rect', {x:t.x*s,y:t.y*s,width:t.w*s,height:tblH(t)*s,fill:C.hdr[t.color].acc,opacity:0.6,rx:2}, minimapSvg);
+  });
+  el('rect', {class:'minimap-vp',id:'minimap-vp',rx:2}, minimapSvg);
+  updateMinimapViewport();
+}
+
+function updateMinimapViewport() {
+  if (!minimapVisible) return;
+  const vp = document.getElementById('minimap-vp'); if (!vp) return;
+  const mw = 190, mh = 130;
+  const s = Math.min(mw / CANVAS_W, mh / totalSvgH);
+  const r = wrap.getBoundingClientRect();
+  vp.setAttribute('x', Math.max(0, (-tx / scale) * s));
+  vp.setAttribute('y', Math.max(0, (-ty / scale) * s));
+  vp.setAttribute('width', Math.min((r.width / scale) * s, mw));
+  vp.setAttribute('height', Math.min((r.height / scale) * s, mh));
+  vp.setAttribute('fill', 'rgba(74,143,212,0.1)');
+  vp.setAttribute('stroke', '#4A8FD4');
+  vp.setAttribute('stroke-width', '1.2');
+}
+
+// Click minimap to navigate
+document.getElementById('minimap').addEventListener('click', e => {
+  const mw = 190, mh = 130;
+  const s = Math.min(mw / CANVAS_W, mh / totalSvgH);
+  const mm = document.getElementById('minimap').getBoundingClientRect();
+  const cx = (e.clientX - mm.left) / s;
+  const cy = (e.clientY - mm.top) / s;
+  const r = wrap.getBoundingClientRect();
+  tx = r.width/2 - cx * scale;
+  ty = r.height/2 - cy * scale;
+  applyT();
+});
+
+// ═══════════════════════════════════════════════
+// CONTEXT MENU
+// ═══════════════════════════════════════════════
+function showCtxMenu(x, y) {
+  const menu = document.getElementById('ctx-menu');
+  menu.style.display = 'block';
+  menu.style.left = Math.min(x, window.innerWidth - 200) + 'px';
+  menu.style.top = Math.min(y, window.innerHeight - 150) + 'px';
+}
+function hideCtxMenu() { document.getElementById('ctx-menu').style.display = 'none'; }
+function ctxFocus() { if (ctxTarget) focusTable(ctxTarget); hideCtxMenu(); }
+function ctxHighlight() { if (ctxTarget) highlightTableRelations(ctxTarget); hideCtxMenu(); }
+function ctxCopyName() {
+  if (ctxTarget) {
+    navigator.clipboard.writeText(ctxTarget).catch(() => {});
+    showToast('Table name copied!');
+  }
+  hideCtxMenu();
+}
+function ctxCopySQL() {
+  if (!ctxTarget) return;
+  const t = tableById[ctxTarget];
+  const sql = `CREATE TABLE \`${t.id}\` (\n` +
+    t.fields.map(f => `  \`${f.n}\` ${f.t}${f.k==='pk'?' PRIMARY KEY':''}`).join(',\n') +
+    '\n);';
+  navigator.clipboard.writeText(sql).catch(() => {});
+  showToast('SQL copied!');
+  hideCtxMenu();
+}
+document.addEventListener('click', () => hideCtxMenu());
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideCtxMenu(); closeInfo(); clearHighlight(); document.getElementById('hotkeys-panel').classList.remove('visible'); document.getElementById('export-panel').classList.remove('visible'); document.getElementById('export-overlay').style.display = 'none'; } });
+
+// ═══════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════
+function showExport() {
+  document.getElementById('export-panel').classList.add('visible');
+  document.getElementById('export-overlay').style.display = 'block';
+}
+
+function exportSVG() {
+  const svgEl = document.getElementById('svg-root');
+  const serializer = new XMLSerializer();
+  let svgStr = serializer.serializeToString(svgEl);
+  const blob = new Blob([svgStr], {type:'image/svg+xml'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'er_diagram.svg';
+  a.click();
+  document.getElementById('export-panel').classList.remove('visible');
+  document.getElementById('export-overlay').style.display = 'none';
+  showToast('SVG exported!');
+}
+
+function exportJSON() {
+  const data = { tables: TABLES_DEF, relations: RELATIONS };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'schema.json';
+  a.click();
+  document.getElementById('export-panel').classList.remove('visible');
+  document.getElementById('export-overlay').style.display = 'none';
+  showToast('JSON exported!');
+}
+
+function exportSQL() {
+  const lines = TABLES_DEF.map(t =>
+    `CREATE TABLE \`${t.id}\` (\n` +
+    t.fields.map(f => `  \`${f.n}\` ${f.t}${f.k==='pk'?' PRIMARY KEY':''}`).join(',\n') +
+    '\n);\n'
+  ).join('\n');
+  const blob = new Blob([lines], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'schema.sql';
+  a.click();
+  document.getElementById('export-panel').classList.remove('visible');
+  document.getElementById('export-overlay').style.display = 'none';
+  showToast('SQL exported!');
+}
+
+// ═══════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════
+let toastTimer;
+function showToast(msg) {
+  document.getElementById('toast-msg').textContent = msg;
+  const toast = document.getElementById('toast');
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+// ═══════════════════════════════════════════════
+// HOTKEYS
+// ═══════════════════════════════════════════════
+function showHotkeys() { document.getElementById('hotkeys-panel').classList.add('visible'); }
+function hideHotkeys() { document.getElementById('hotkeys-panel').classList.remove('visible'); }
+document.getElementById('hotkeys-panel').addEventListener('click', e => {
+  if (e.target === document.getElementById('hotkeys-panel')) hideHotkeys();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.ctrlKey && e.key === 'k') { e.preventDefault(); document.getElementById('search').focus(); return; }
+  switch(e.key.toLowerCase()) {
+    case '+': case '=': zoom(1.2); break;
+    case '-': zoom(0.8); break;
+    case 'f': fitToScreen(); break;
+    case 'r': resetView(); break;
+    case 't': toggleTheme(); break;
+    case 's': toggleSidebar(); break;
+    case 'm': toggleMinimap(); break;
+    case 'l': toggleRel(); break;
+  }
+});
+
+// Click outside canvas clears highlight
+wrap.addEventListener('click', e => {
+  if (!e.target.closest('.tbl-card')) { clearHighlight(); closeInfo(); }
+});
+</script>
+</body>
+</html>
