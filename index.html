@@ -96,17 +96,8 @@ body {
   transition: background 0.35s, color 0.35s;
 }
 
-/* ═══ TOOLBAR ═══ */
-#toolbar {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
-  height: var(--toolbar-h);
-  display: flex; align-items: center; gap: 6px;
-  padding: 0 16px;
-  background: var(--bg2);
-  border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-}
+/* ═══ TOOLBAR — removed ═══ */
+#toolbar { display: none !important; }
 
 .tb-brand {
   display: flex; align-items: center; gap: 10px;
@@ -537,7 +528,7 @@ body {
     position: fixed;
     top: 0; left: 0; bottom: 0;
     z-index: 600;
-    transform: translateX(0);
+    transform: translateX(-100%); /* مخفي افتراضياً على الموبايل */
     transition: transform 0.3s ease;
     box-shadow: 4px 0 24px rgba(0,0,0,0.5);
   }
@@ -551,9 +542,9 @@ body {
     margin-top: 0;
   }
 
-  /* Mobile floating toggle button */
+  /* Mobile floating toggle button — hidden */
   #mobile-toggle {
-    display: flex;
+    display: none !important;
   }
 
   #info-panel {
@@ -576,25 +567,9 @@ body {
   #mobile-toggle { display: none; }
 }
 
-/* Mobile toggle button */
+/* Mobile toggle button — hidden on all screens */
 #mobile-toggle {
-  position: fixed;
-  top: 12px;
-  left: 12px;
-  z-index: 700;
-  width: 40px; height: 40px;
-  border-radius: 10px;
-  background: var(--bg2);
-  border: 1px solid var(--border2);
-  cursor: pointer;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
-  display: none;
-}
-#mobile-toggle svg {
-  width: 18px; height: 18px;
-  color: var(--text2);
+  display: none !important;
 }
 
 /* Mobile overlay */
@@ -997,11 +972,12 @@ TABLES_DEF.forEach(t => {
 
 const totalSvgH = curY + 40;
 
-// Update stats
+// Update stats (elements may not exist if toolbar is hidden)
 const totalFields = TABLES_DEF.reduce((s,t) => s + t.fields.length, 0);
-const stEl = document.getElementById('stat-tables'); if(stEl) stEl.textContent = TABLES_DEF.length;
-const sfEl = document.getElementById('stat-fields'); if(sfEl) sfEl.textContent = totalFields;
-const srEl = document.getElementById('stat-rels'); if(srEl) srEl.textContent = RELATIONS.length;
+const _setStat = (id, val) => { const e = document.getElementById(id); if (e) e.textContent = val; };
+_setStat('stat-tables', TABLES_DEF.length);
+_setStat('stat-fields', totalFields);
+_setStat('stat-rels', RELATIONS.length);
 
 // ═══════════════════════════════════════════════
 // SVG BUILD
@@ -1638,7 +1614,8 @@ function closeInfo() {
 // ═══════════════════════════════════════════════
 function doSearch(val) {
   val = val.toLowerCase().trim();
-  document.getElementById('search-clear').style.display = val ? 'block' : 'none';
+  const clearBtn = document.getElementById('search-clear');
+  if (clearBtn) clearBtn.style.display = val ? 'block' : 'none';
   if (!val) { clearHighlight(); return; }
   let found = null;
   TABLES_DEF.forEach(t => {
@@ -1652,8 +1629,10 @@ function doSearch(val) {
 }
 
 function clearSearch() {
-  document.getElementById('search').value = '';
-  document.getElementById('search-clear').style.display = 'none';
+  const searchEl = document.getElementById('search');
+  if (searchEl) searchEl.value = '';
+  const clearBtn = document.getElementById('search-clear');
+  if (clearBtn) clearBtn.style.display = 'none';
   clearHighlight();
 }
 
@@ -1691,7 +1670,7 @@ function toggleRel() {
   relVisible = !relVisible;
   relG.style.display = relVisible ? '' : 'none';
   const btn = document.getElementById('rel-btn');
-  btn.classList.toggle('active', relVisible);
+  if (btn) btn.classList.toggle('active', relVisible);
   showToast(relVisible ? 'Relations shown' : 'Relations hidden');
 }
 
@@ -1702,7 +1681,8 @@ function toggleMinimap() {
   minimapVisible = !minimapVisible;
   const mm = document.getElementById('minimap');
   mm.style.display = minimapVisible ? 'block' : 'none';
-  document.getElementById('minimap-btn').classList.toggle('active', minimapVisible);
+  const mmBtn = document.getElementById('minimap-btn');
+  if (mmBtn) mmBtn.classList.toggle('active', minimapVisible);
   if (minimapVisible) renderMinimap();
 }
 
@@ -1858,7 +1838,7 @@ document.getElementById('hotkeys-panel').addEventListener('click', e => {
 
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
-  if (e.ctrlKey && e.key === 'k') { e.preventDefault(); document.getElementById('search').focus(); return; }
+  if (e.ctrlKey && e.key === 'k') { e.preventDefault(); const s = document.getElementById('search'); if (s) s.focus(); return; }
   switch(e.key.toLowerCase()) {
     case '+': case '=': zoom(1.2); break;
     case '-': zoom(0.8); break;
